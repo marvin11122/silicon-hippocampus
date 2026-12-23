@@ -273,25 +273,25 @@ static void text_to_embedding(silicon_hc_t *shc, const char *text, float *out) {
         batch.pos[i] = i;
         batch.n_seq_id[i] = 1;
         batch.seq_id[i][0] = 0;
-        batch.logits[i] = 0;
+        batch.logits[i] = (i == n_tokens - 1);
     }
     batch.n_tokens = n_tokens;
 
-    llama_decode(shc->llama_ctx, batch);
+    llama_memory_clear(llama_get_memory(shc->llama_ctx), true);
+    if (llama_decode(shc->llama_ctx, batch) != 0) {
+        fprintf(stderr, "[!] llama_decode failed\n");
+        memset(out, 0, INPUT_DIM * sizeof(float));
+        llama_batch_free(batch);
+        return;
+    }
     const float *embed = llama_get_embeddings_seq(shc->llama_ctx, 0);
+    if (!embed) embed = llama_get_embeddings_ith(shc->llama_ctx, -1);
     int n_embd = llama_model_n_embd(shc->llama_model);
 
     memset(out, 0, INPUT_DIM * sizeof(float));
-    if (embed) {
-        // Average last 16 tokens, project to INPUT_DIM
-        int start = n_tokens > 16 ? n_tokens - 16 : 0;
-        int count = n_tokens - start;
-        for (int i = start; i < n_tokens; i++) {
-            for (int j = 0; j < INPUT_DIM && j < n_embd; j++) {
-                out[j] += embed[i * n_embd + j];
-            }
-        }
-        for (int j = 0; j < INPUT_DIM; j++) out[j] /= count;
+    if (embed && n_embd > 0) {
+        /* One pooled vector, or the last token. Fold every coordinate into 64 bins. */
+        for (int j = 0; j < n_embd; j++) out[j % INPUT_DIM] += embed[j];
     }
 
     // Normalize
@@ -688,7 +688,8 @@ static void init_llama(silicon_hc_t *shc, const char *model_path) {
     llama_backend_init();
 
     struct llama_model_params mparams = llama_model_default_params();
-    mparams.n_gpu_layers = 99;
+    const char *gpu_layers = getenv("SHC_GPU_LAYERS");
+    mparams.n_gpu_layers = gpu_layers && gpu_layers[0] ? atoi(gpu_layers) : 99;
 
     shc->llama_model = llama_model_load_from_file(model_path, mparams);
     if (!shc->llama_model) {
@@ -697,8 +698,10 @@ static void init_llama(silicon_hc_t *shc, const char *model_path) {
     }
 
     struct llama_context_params cparams = llama_context_default_params();
-    cparams.n_ctx = 8192;
-    cparams.n_threads = 4;
+    const char *n_ctx_env = getenv("SHC_N_CTX");
+    const char *n_threads_env = getenv("SHC_THREADS");
+    cparams.n_ctx = n_ctx_env && n_ctx_env[0] ? (uint32_t)atoi(n_ctx_env) : 8192;
+    cparams.n_threads = n_threads_env && n_threads_env[0] ? atoi(n_threads_env) : 4;
     cparams.embeddings = true;
 
     shc->llama_ctx = llama_init_from_model(shc->llama_model, cparams);
