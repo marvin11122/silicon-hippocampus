@@ -59,6 +59,21 @@ Run 2, start 2026-12-23T15:12:15Z, raw `tests/paraphrase_run2.txt`:
 
 Clifford does not win. The first pass differs; the second pass is a tie at the ceiling. One differing pass is not a stable effect.
 
+## Twelve pairs, emotion tags not zero
+
+One pass, 2026-12-23T15:14:14Z, same Hermes file, 99 GPU layers, context 512, GTX 1070. Twelve cues, each with no token of length ≥ 4 in common with its target. Two extra memories are never the requested answer: "The library closes at dusk." and "Granite cliffs face the ocean." Raw file: `tests/paraphrase_n12.txt`.
+
+When emotion is on, each burn stores its own tag (`joy,fear,surprise,disgust`), and every recall uses the probe `0.55,0.25,0.35,0.15`. That probe is not equal to any stored tag. The score adds `0.3` times the dot product. The largest stored dot with this probe is about `0.55` (hippocampus tag) and the next is about `0.54` (Paris tag), so the emotion gap is a few hundredths.
+
+| Arm | Clifford | Emotion | Hits | Mean recall ns |
+|---|---|---|---|---|
+| cosine | 0 | 0 | 1/12 | 71621332 |
+| emotion | 0 | 1 | 1/12 | 73810359 |
+| clifford | 1 | 0 | 1/12 | 72145574 |
+| both | 1 | 1 | 1/12 | 72348963 |
+
+The single hit in every arm is the first cue, whose target is the first memory. The other eleven cues return that same sentence. Emotion and Clifford do not move the winner. The ceiling is 12, and the measured rate is 1/12.
+
 ## Limits
 
 - n = 3 pairs, one pass, feature hash rather than `llama_get_embeddings_seq`.

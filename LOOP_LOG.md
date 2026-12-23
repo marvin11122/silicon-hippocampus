@@ -45,6 +45,14 @@ Branch: loop/silicon. Kein Merge auf main.
 - Ergebnis: Messung grün, Clifford gewinnt nicht stabil. Beast auf Port 8080 wurde beendet, damit die GPU frei war.
 - Commit: 47b1d8d51bb3e94f4ebec90c305577b9e5ece59e
 
+## Runde 6 — 12 Paare, Emotion ungleich null
+
+- Ziel: Decke über 3 heben und den Emotions-Tag wirklich schreiben.
+- Änderung: `tests/paraphrase_bench.sh` brennt 12 Ziele plus 2 Distraktoren. Vier Arme: cosine, emotion, clifford, both. Pro Satz ein eigener Tag, zur Abfrage ein fester Probe-Tag `0.55,0.25,0.35,0.15`, der keinem gespeicherten Tag gleicht.
+- Tests: `make test` druckt `clifford checks passed`. Messung `tests/paraphrase_n12.txt`, Start 2026-12-23T15:14:14Z, Hermes, 99 Layer, GTX 1070. cosine 1/12 (71621332 ns), emotion 1/12 (73810359 ns), clifford 1/12 (72145574 ns), both 1/12 (72348963 ns). Der einzige Treffer ist jeweils der erste Cue. Die übrigen elf Antworten sind derselbe erste Satz.
+- Ergebnis: grün als Messung. Weder Emotion noch Clifford verschiebt den Gewinner.
+- Commit: 9152588dd24682dbdb82b81d1be471751b43f507
+
 ## Offen
 
 - Kein Lauf mit `llama_get_embeddings_seq`. GPU war vom Beast-Server belegt; ein zweites Modell wurde nicht geladen.
