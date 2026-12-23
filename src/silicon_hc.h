@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <vulkan/vulkan.h>
 #include <pthread.h>
+#include "clifford.h"
 
 // ─── DIMENSIONS ──────────────────────────────────────────────────
 #define INPUT_DIM       64
@@ -22,13 +23,6 @@
 #define EMOTION_DIM     4       // Joy, Fear, Surprise, Disgust
 
 // ─── CLIFFORD ALGEBRA ────────────────────────────────────────────
-typedef struct {
-    float s;                    // Scalar (grade 0)
-    float e1, e2, e3;           // Vectors (grade 1)
-    float e12, e23, e31;        // Bivectors (grade 2)
-    float e123;                 // Trivector/Pseudoscalar (grade 3)
-} multivector_t;
-
 typedef struct {
     multivector_t data[INPUT_DIM / CLIFFORD_DIM];  // 8 multivectors = 64 floats
 } clifford_input_t;

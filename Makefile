@@ -5,13 +5,19 @@ LDLIBS = -lm -lpthread -lvulkan -lllama
 
 all: silicon_hc silicon_hcctl
 
-silicon_hc: src/silicon_hc.c src/silicon_hc.h
-	$(CC) $(CFLAGS) -Isrc -o $@ src/silicon_hc.c $(LDLIBS)
+silicon_hc: src/silicon_hc.c src/clifford.c src/silicon_hc.h src/clifford.h
+	$(CC) $(CFLAGS) -Isrc -o $@ src/silicon_hc.c src/clifford.c $(LDLIBS)
 
 silicon_hcctl: src/silicon_hcctl.c
 	$(CC) $(CFLAGS) -o $@ src/silicon_hcctl.c
 
-clean:
-	rm -f silicon_hc silicon_hcctl
+tests/test_clifford: tests/test_clifford.c src/clifford.c src/clifford.h
+	$(CC) $(CFLAGS) -Isrc -o $@ tests/test_clifford.c src/clifford.c -lm
 
-.PHONY: all clean
+test: tests/test_clifford
+	./tests/test_clifford
+
+clean:
+	rm -f silicon_hc silicon_hcctl tests/test_clifford
+
+.PHONY: all clean test

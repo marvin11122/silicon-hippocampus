@@ -1,5 +1,6 @@
 silicon_hc
 silicon_hcctl
+tests/test_clifford
 *.o
 *.gguf
 state.bin
