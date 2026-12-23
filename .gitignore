@@ -1,6 +1,7 @@
 silicon_hc
 silicon_hcctl
 tests/test_clifford
+tests/daemon.log
 *.o
 *.gguf
 state.bin

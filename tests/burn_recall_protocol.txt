@@ -1,0 +1,23 @@
+protocol=burn_recall
+date=2026-12-23T15:04:17Z
+host=Linux 6.12.122+deb13-amd64 x86_64
+embed=hash tokens>=4 FNV-1a signed feature hash dim=64
+SHC_CLIFFORD=0 SHC_EMOTION=0 SHC_PFC=0 SHC_THALAMUS=1
+sock=/tmp/shc.NiEkAq.sock
+--- burns ---
+BURNED
+BURNED
+BURNED
+CUE=hippocampus associative
+GOT=RECALL:The hippocampus stores associative memories.
+WANT=RECALL:The hippocampus stores associative memories.
+HIT
+CUE=clifford rotors
+GOT=RECALL:Clifford rotors turn vectors in a plane.
+WANT=RECALL:Clifford rotors turn vectors in a plane.
+HIT
+CUE=mainz rhine
+GOT=RECALL:Mainz sits on the Rhine.
+WANT=RECALL:Mainz sits on the Rhine.
+HIT
+hits=3/3

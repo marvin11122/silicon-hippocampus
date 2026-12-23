@@ -15,11 +15,38 @@
 #include <pthread.h>
 #include <signal.h>
 #include <sys/stat.h>
+#include <ctype.h>
 #include <vulkan/vulkan.h>
 #include <llama.h>
 
-#define SOCK_PATH "/run/silicon-hc.sock"
-#define STATE_PATH "/var/lib/silicon-hc/state.bin"
+#define SOCK_PATH_DEFAULT "/run/silicon-hc.sock"
+#define STATE_PATH_DEFAULT "/var/lib/silicon-hc/state.bin"
+
+static char sock_path[108] = SOCK_PATH_DEFAULT;
+static char state_path[512] = STATE_PATH_DEFAULT;
+static int embed_hash;
+
+static int env_flag(const char *name, int fallback) {
+    const char *v = getenv(name);
+    if (!v || !v[0]) return fallback;
+    if (v[0] == '0' || v[0] == 'n' || v[0] == 'N' || v[0] == 'f' || v[0] == 'F') return 0;
+    return 1;
+}
+
+static void load_runtime_config(void) {
+    const char *sock = getenv("SHC_SOCK");
+    const char *state = getenv("SHC_STATE");
+    const char *embed = getenv("SHC_EMBED");
+    if (sock && sock[0]) {
+        strncpy(sock_path, sock, sizeof(sock_path) - 1);
+        sock_path[sizeof(sock_path) - 1] = '\0';
+    }
+    if (state && state[0]) {
+        strncpy(state_path, state, sizeof(state_path) - 1);
+        state_path[sizeof(state_path) - 1] = '\0';
+    }
+    embed_hash = (embed && strcmp(embed, "hash") == 0);
+}
 
 // ─── XORSHIFT RNG ────────────────────────────────────────────────
 static uint64_t rng_state[2] = {0x123456789ABCDEF0ULL, 0xFEDCBA9876543210ULL};
@@ -201,7 +228,36 @@ void shc_thalamus_gate(silicon_hc_t *shc, float threshold) {
 }
 
 // ─── LLAMA EMBEDDING ───────────────────────────────────────────
+static void hash_embedding(const char *text, float *out) {
+    memset(out, 0, INPUT_DIM * sizeof(float));
+    const char *p = text;
+    while (*p) {
+        while (*p && !isalnum((unsigned char)*p)) p++;
+        const char *start = p;
+        while (*p && isalnum((unsigned char)*p)) p++;
+        int len = (int)(p - start);
+        if (len < 4) continue;
+        uint64_t h = 14695981039346656037ULL;
+        for (int i = 0; i < len; i++) {
+            unsigned char c = (unsigned char)tolower((unsigned char)start[i]);
+            h ^= c;
+            h *= 1099511628211ULL;
+        }
+        out[h % INPUT_DIM] += (h & 0x100ULL) ? -1.0f : 1.0f;
+    }
+    float norm = 0.0f;
+    for (int j = 0; j < INPUT_DIM; j++) norm += out[j] * out[j];
+    norm = sqrtf(norm);
+    if (norm > 0.0f) {
+        for (int j = 0; j < INPUT_DIM; j++) out[j] /= norm;
+    }
+}
+
 static void text_to_embedding(silicon_hc_t *shc, const char *text, float *out) {
+    if (embed_hash || !shc->llama_model) {
+        hash_embedding(text, out);
+        return;
+    }
     llama_token tokens[512];
     const struct llama_vocab * vocab = llama_model_get_vocab(shc->llama_model);
     int n_tokens = llama_tokenize(vocab, text, (int32_t)strlen(text), tokens, 512, true, true);
@@ -662,20 +718,23 @@ silicon_hc_t* shc_create(const char *model_path, bool use_gpu) {
     shc->brain.reticular.circadian_phase = 0.0f;
 
     // Enable all regions by default
-    shc->use_clifford = true;
-    shc->use_emotion = true;
-    shc->use_pfc = true;
-    shc->use_thalamus = true;
-    shc->use_cerebellum = true;
+    shc->use_clifford = env_flag("SHC_CLIFFORD", 1);
+    shc->use_emotion = env_flag("SHC_EMOTION", 1);
+    shc->use_pfc = env_flag("SHC_PFC", 1);
+    shc->use_thalamus = env_flag("SHC_THALAMUS", 1);
+    shc->use_cerebellum = env_flag("SHC_CEREBELLUM", 1);
 
     if (use_gpu) {
         init_vulkan(shc);
     }
 
-    init_llama(shc, model_path);
+    if (!embed_hash) {
+        init_llama(shc, model_path);
+    } else {
+        printf("[+] embedding=hash (no GGUF, no llama context)\n");
+    }
 
-    // Load previous state
-    shc_load_state(shc, STATE_PATH);
+    shc_load_state(shc, state_path);
 
     return shc;
 }
@@ -684,9 +743,9 @@ void shc_destroy(silicon_hc_t *shc) {
     if (!shc) return;
 
     // Save state
-    shc_save_state(shc, STATE_PATH);
+    shc_save_state(shc, state_path);
 
-    // Cleanup Vulkan
+    if (shc->device) {
     vkDestroyBuffer(shc->device, shc->gpu.buf_input, NULL);
     vkFreeMemory(shc->device, shc->gpu.mem_input, NULL);
     vkDestroyBuffer(shc->device, shc->gpu.buf_dg, NULL);
@@ -701,11 +760,13 @@ void shc_destroy(silicon_hc_t *shc) {
     vkDestroyDescriptorPool(shc->device, shc->desc_pool, NULL);
     vkDestroyDevice(shc->device, NULL);
     vkDestroyInstance(shc->instance, NULL);
+    }
 
-    // Cleanup llama
-    llama_free(shc->llama_ctx);
-    llama_model_free(shc->llama_model);
-    llama_backend_free();
+    if (shc->llama_ctx) llama_free(shc->llama_ctx);
+    if (shc->llama_model) {
+        llama_model_free(shc->llama_model);
+        llama_backend_free();
+    }
 
     pthread_rwlock_destroy(&shc->lock);
     free(shc);
@@ -782,14 +843,22 @@ static void run_server(silicon_hc_t *shc) {
 
     int sock = socket(AF_UNIX, SOCK_STREAM, 0);
     struct sockaddr_un addr = {.sun_family = AF_UNIX};
-    strncpy(addr.sun_path, SOCK_PATH, sizeof(addr.sun_path)-1);
+    memset(addr.sun_path, 0, sizeof(addr.sun_path));
+    {
+        size_t n = strlen(sock_path);
+        if (n >= sizeof(addr.sun_path)) n = sizeof(addr.sun_path) - 1;
+        memcpy(addr.sun_path, sock_path, n);
+    }
 
-    unlink(SOCK_PATH);
-    bind(sock, (struct sockaddr*)&addr, sizeof(addr));
+    unlink(sock_path);
+    if (bind(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+        perror("bind");
+        exit(1);
+    }
     listen(sock, 16);
-    chmod(SOCK_PATH, 0666);
+    chmod(sock_path, 0666);
 
-    printf("[+] Listening on %s\n", SOCK_PATH);
+    printf("[+] Listening on %s\n", sock_path);
 
     while (1) {
         int *client = malloc(sizeof(int));
@@ -807,6 +876,7 @@ int main(int argc, char **argv) {
     printf("║   Clifford Algebra | Full Brain | Vulkan | llama.cpp ║\n");
     printf("╚══════════════════════════════════════════════════════╝\n");
 
+    load_runtime_config();
     const char *model = (argc > 1) ? argv[1] : "/opt/silicon-hc/models/dolphin-llama3.Q4_K_M.gguf";
     bool use_gpu = (argc > 2 && strcmp(argv[2], "--cpu") != 0);
 

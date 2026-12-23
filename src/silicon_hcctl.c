@@ -8,12 +8,19 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#define SOCK_PATH "/run/silicon-hc.sock"
+#define SOCK_PATH_DEFAULT "/run/silicon-hc.sock"
 
 static void send_cmd(const char *cmd) {
     int sock = socket(AF_UNIX, SOCK_STREAM, 0);
     struct sockaddr_un addr = {.sun_family = AF_UNIX};
-    strncpy(addr.sun_path, SOCK_PATH, sizeof(addr.sun_path)-1);
+    const char *sock_path = getenv("SHC_SOCK");
+    if (!sock_path || !sock_path[0]) sock_path = SOCK_PATH_DEFAULT;
+    memset(addr.sun_path, 0, sizeof(addr.sun_path));
+    {
+        size_t n = strlen(sock_path);
+        if (n >= sizeof(addr.sun_path)) n = sizeof(addr.sun_path) - 1;
+        memcpy(addr.sun_path, sock_path, n);
+    }
 
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
         perror("connect");
