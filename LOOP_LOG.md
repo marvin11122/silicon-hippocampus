@@ -19,6 +19,22 @@ Branch: loop/silicon. Kein Merge auf main.
 - Ergebnis: grün. Ein erster Commit derselben Änderung wurde vor dem Push zurückgenommen, weil der Rotor e1 nach -e2 drehte.
 - Commit: 3515cc302bb16ff7da459b35d838545fb9b6bd6a
 
+## Runde 3 — Burn/Recall ohne Root
+
+- Ziel: feste Sätze und Cues, Protokoll speichern. Socket nicht unter /run.
+- Änderung: `SHC_SOCK`, `SHC_STATE`, `SHC_EMBED=hash`, Regionsflags aus der Umgebung. Hash-Embedder: Tokenlänge ≥ 4, FNV-1a, 64 Bins. `tests/burn_recall.sh`.
+- Tests: `make` warnungsfrei, `make test` (`clifford checks passed`), `./tests/burn_recall.sh` → `hits=3/3`. Protokoll `tests/burn_recall_protocol.txt`, date=2026-12-23T15:04:17Z, host=Linux 6.12.122+deb13-amd64 x86_64.
+- Ergebnis: grün. Kein llama-Embedding, weil `SHC_EMBED=hash` kein GGUF lädt.
+- Commit: 222fd1ca79ddc823884f1d5990b9d1f72e793838
+
+## Runde 4 — benchmark.sh
+
+- Ziel: gleiche drei Paare, Cosine ohne Clifford/Emotion gegen Clifford mit Emotion-Flag.
+- Änderung: `benchmark.sh`, `tests/benchmark_raw.txt`, `BENCHMARK.md`.
+- Tests: ein Lauf `./benchmark.sh` am 2026-12-23T15:04:17Z. cosine hits 3/3 mean 2966077 ns. clifford_emotion hits 3/3 mean 3055966 ns. Emotion-Tags blieben 0, der Zusatzterm ist 0. Latenz ist der `silicon_hcctl`-Roundtrip, nicht Inferenz.
+- Ergebnis: grün. Keine zweite Wiederholung.
+
 ## Offen
 
-- Burn/Recall mit festen Sätzen, benchmark.sh, BENCHMARK.md. Nicht in diesem Lauf. Der Daemon-Socket liegt fest auf /run/silicon-hc.sock und braucht Root. Kein sudo.
+- Kein Lauf mit `llama_get_embeddings_seq`. GPU war vom Beast-Server belegt; ein zweites Modell wurde nicht geladen.
+- Merge auf main nur nach Marvin.
