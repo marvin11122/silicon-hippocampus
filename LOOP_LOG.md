@@ -35,6 +35,16 @@ Branch: loop/silicon. Kein Merge auf main.
 - Ergebnis: grün. Keine zweite Wiederholung.
 - Commit: 6a7c6fc1cf59623ef5a9266f3f634d3eb8763d8b
 
+## Runde 5 — Paraphrasen, echtes llama.cpp
+
+- Ziel: dieselben Arme auf Paraphrasen ohne gemeinsame Inhaltswörter, Embedder ein GGUF.
+- Änderung: `llama_decode` leert den KV-Cache, nimmt den Sequenzvektor oder sonst das letzte Token und faltet alle Koordinaten in 64 Bins. `SHC_GPU_LAYERS`, `SHC_N_CTX`, `SHC_THREADS`. `tests/paraphrase_bench.sh`.
+- Modellversuch MiniCPM5 abgebrochen: dieses llama.cpp kennt den Pre-Tokenizer `minicpm5` nicht. Kein Zahlenlauf daraus.
+- Tests: `make` warnungsfrei, `make test` grün, Hash-Protokoll danach erneut `hits=3/3`.
+- Zwei GPU-Läufe mit `hermes-2-pro-llama-3-8b-q4_k_m.gguf`, 99 Layer, GTX 1070. Lauf 1 cosine 1/3 (68553917 ns), Clifford 3/3 (70200555 ns). Lauf 2 beide 3/3 (68666312 ns und 69634019 ns). Emotionsterm 0.
+- Ergebnis: Messung grün, Clifford gewinnt nicht stabil. Beast auf Port 8080 wurde beendet, damit die GPU frei war.
+- Commit: 47b1d8d51bb3e94f4ebec90c305577b9e5ece59e
+
 ## Offen
 
 - Kein Lauf mit `llama_get_embeddings_seq`. GPU war vom Beast-Server belegt; ein zweites Modell wurde nicht geladen.

@@ -1,0 +1,24 @@
+date=2026-12-23T15:12:15Z
+host=Linux 6.12.122+deb13-amd64 x86_64
+model=hermes-2-pro-llama-3-8b-q4_k_m.gguf
+model_bytes=4920916288
+gpu_layers=99 n_ctx=512 threads=8
+embed=llama.cpp folded into 64 bins; seq embedding or last token
+mode=cosine burn=BURNED text=The hippocampus stores associative memories.
+mode=cosine burn=BURNED text=Clifford rotors turn vectors in a plane.
+mode=cosine burn=BURNED text=Mainz sits on the Rhine.
+mode=cosine burn=BURNED text=Paris is the capital of France.
+mode=cosine burn=BURNED text=Bicycles use pedals and two wheels.
+mode=cosine cue=Which brain region links one experience to another? hit=1 ns=68711619 got=RECALL:The hippocampus stores associative memories.
+mode=cosine cue=A geometric spin changes direction without stretching. hit=1 ns=68242840 got=RECALL:Clifford rotors turn vectors in a plane.
+mode=cosine cue=That German city lies beside a major European river. hit=1 ns=69044477 got=RECALL:Mainz sits on the Rhine.
+mode=cosine hits=3/3 mean_ns=68666312
+mode=clifford_emotion burn=BURNED text=The hippocampus stores associative memories.
+mode=clifford_emotion burn=BURNED text=Clifford rotors turn vectors in a plane.
+mode=clifford_emotion burn=BURNED text=Mainz sits on the Rhine.
+mode=clifford_emotion burn=BURNED text=Paris is the capital of France.
+mode=clifford_emotion burn=BURNED text=Bicycles use pedals and two wheels.
+mode=clifford_emotion cue=Which brain region links one experience to another? hit=1 ns=69506709 got=RECALL:The hippocampus stores associative memories.
+mode=clifford_emotion cue=A geometric spin changes direction without stretching. hit=1 ns=67409117 got=RECALL:Clifford rotors turn vectors in a plane.
+mode=clifford_emotion cue=That German city lies beside a major European river. hit=1 ns=71986233 got=RECALL:Mainz sits on the Rhine.
+mode=clifford_emotion hits=3/3 mean_ns=69634019
