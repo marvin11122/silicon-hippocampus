@@ -1,0 +1,6 @@
+silicon_hc
+silicon_hcctl
+*.o
+*.gguf
+state.bin
+*.sock
