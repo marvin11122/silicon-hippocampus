@@ -301,6 +301,12 @@ static void text_to_embedding(silicon_hc_t *shc, const char *text, float *out) {
     if (norm > 0) for (int j = 0; j < INPUT_DIM; j++) out[j] /= norm;
 
     llama_batch_free(batch);
+    if (getenv("SHC_TRACE")) {
+        float sum = 0.0f;
+        for (int j = 0; j < INPUT_DIM; j++) sum += out[j];
+        fprintf(stderr, "[TRACE] embed sum=%.6f e0=%.4f e1=%.4f n=%d text=%.40s\n",
+                sum, out[0], out[1], n_tokens, text);
+    }
 }
 
 // ─── CORE OPERATIONS ────────────────────────────────────────────
@@ -446,12 +452,16 @@ char* shc_recall(silicon_hc_t *shc, const char *cue) {
         }
 
         // Recency boost
-        uint64_t age = time(NULL) - shc->memories[i].timestamp;
-        score += expf(-age / 86400.0f) * 0.1f;  // Decay over 24h
+        score += shc_recency_bonus(shc->memories[i].timestamp, (uint64_t)time(NULL));
 
         // Access count boost (frequently accessed = important)
         score += logf(1 + shc->memories[i].access_count) * 0.05f;
 
+        if (getenv("SHC_TRACE")) {
+            fprintf(stderr, "[TRACE] i=%u cosine=%.6f total=%.6f access=%u\n",
+                    i, dot / (sqrtf(norm_m) * sqrtf(norm_c) + 1e-8f), score,
+                    shc->memories[i].access_count);
+        }
         if (score > best_score) {
             best_score = score;
             best_idx = i;

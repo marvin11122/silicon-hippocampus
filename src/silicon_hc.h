@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #include <stdint.h>
 #include <stdbool.h>
+#include <math.h>
 #include <vulkan/vulkan.h>
 #include <pthread.h>
 #include "clifford.h"
@@ -214,6 +215,13 @@ void shc_set_arousal(silicon_hc_t *shc, float level);
 void shc_set_emotion(silicon_hc_t *shc, float joy, float fear, float surprise, float disgust);
 void shc_pfc_direct(silicon_hc_t *shc, const char *goal);
 void shc_thalamus_gate(silicon_hc_t *shc, float threshold);
+
+/* Age is unsigned. Negating it wraps and expf overflows to +inf. */
+static inline float shc_recency_bonus(uint64_t timestamp, uint64_t now) {
+    double age = 0.0;
+    if (now >= timestamp) age = (double)(now - timestamp);
+    return expf((float)(-age / 86400.0)) * 0.1f;
+}
 
 // Persistence
 void shc_save_state(silicon_hc_t *shc, const char *path);
