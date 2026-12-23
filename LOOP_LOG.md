@@ -53,6 +53,16 @@ Branch: loop/silicon. Kein Merge auf main.
 - Ergebnis: grün als Messung. Weder Emotion noch Clifford verschiebt den Gewinner.
 - Commit: 9152588dd24682dbdb82b81d1be471751b43f507
 
+## Runde 7 — Recency-Überlauf
+
+- Ziel: warum jeder Cue auf Satz 1 zeigt.
+- Befund: `uint64_t age` wird negiert. Ab einer Sekunde Alter ist `-age` ein Wrap, `expf` liefert `+inf`, und der erste unendliche Score bleibt Gewinner. Sechs Sätze in derselben Sekunde ranken nach Cosine. Im 14er-Trace steht `total=inf` auf den frühen Slots; der Cosine-Sieger der geometrischen Paraphrase ist Slot 9 mit 0.808109, nicht Slot 0 mit 0.644887.
+- Änderung: `shc_recency_bonus` rechnet das Alter als nichtnegatives `double`. `tests/test_recency`.
+- Tests: `make test` grün (`clifford checks passed`, `recency checks passed`).
+- Neumessung 2026-12-23T15:18:05Z, gleiche 12 Paare, Hermes, 99 Layer, GTX 1070. cosine 10/12 (71565954 ns), emotion 4/12 (71779032 ns), clifford 6/12 (72797066 ns), both 4/12 (71051678 ns).
+- Ergebnis: der Inf-Bug ist weg. Clifford und Emotion liegen unter Cosine.
+- Commit: d848428d9130de7e43923ccf6e8b93028c8185af
+
 ## Offen
 
 - Kein Lauf mit `llama_get_embeddings_seq`. GPU war vom Beast-Server belegt; ein zweites Modell wurde nicht geladen.

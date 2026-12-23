@@ -74,6 +74,23 @@ When emotion is on, each burn stores its own tag (`joy,fear,surprise,disgust`), 
 
 The single hit in every arm is the first cue, whose target is the first memory. The other eleven cues return that same sentence. Emotion and Clifford do not move the winner. The ceiling is 12, and the measured rate is 1/12.
 
+## Cause of the 1/12 collapse
+
+`score += expf(-age / 86400.0f)` with `age` a `uint64_t`. For `age >= 1` the unary minus wraps modulo 2^64. `expf` of that value is `+inf`. Every memory older than the current second outranks every fresher memory, and `score > best` keeps the first infinite score, which is sentence 1. A six-item trace in the same second stayed finite and ranked by cosine. On the 14-item set the trace shows `total=inf` for the early slots and a finite cosine that would have chosen other rows. Example, cue "A geometric spin…", before any access boost: cosine winner is memory 9 at 0.808109, not memory 0 at 0.644887.
+
+## After the recency fix
+
+Same 12 pairs, same model and GPU settings, start 2026-12-23T15:18:05Z. Raw file `tests/paraphrase_n12_recency_fix.txt`. `tests/test_recency` checks that an age of 1 second and of 1 day stays finite.
+
+| Arm | Hits | Mean recall ns |
+|---|---|---|
+| cosine | 10/12 | 71565954 |
+| emotion | 4/12 | 71779032 |
+| clifford | 6/12 | 72797066 |
+| both | 4/12 | 71051678 |
+
+Cosine misses: the geometric-spin cue returns the violin sentence, and the French-government cue returns Mainz. Emotion and Clifford score below cosine on this pass. The bug was the infinite recency term. Removing it does not make Clifford the better ranker.
+
 ## Limits
 
 - n = 3 pairs, one pass, feature hash rather than `llama_get_embeddings_seq`.
