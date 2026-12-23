@@ -33,6 +33,7 @@ Branch: loop/silicon. Kein Merge auf main.
 - Änderung: `benchmark.sh`, `tests/benchmark_raw.txt`, `BENCHMARK.md`.
 - Tests: ein Lauf `./benchmark.sh` am 2026-12-23T15:04:17Z. cosine hits 3/3 mean 2966077 ns. clifford_emotion hits 3/3 mean 3055966 ns. Emotion-Tags blieben 0, der Zusatzterm ist 0. Latenz ist der `silicon_hcctl`-Roundtrip, nicht Inferenz.
 - Ergebnis: grün. Keine zweite Wiederholung.
+- Commit: 6a7c6fc1cf59623ef5a9266f3f634d3eb8763d8b
 
 ## Offen
 
