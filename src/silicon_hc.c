@@ -14,6 +14,7 @@
 #include <sys/un.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sys/stat.h>
 #include <vulkan/vulkan.h>
 #include <llama.h>
 
@@ -50,6 +51,7 @@ static void vk_check(VkResult r, const char *where) {
     }
 }
 
+static VkShaderModule load_spirv(VkDevice dev, const char *path) __attribute__((unused));
 static VkShaderModule load_spirv(VkDevice dev, const char *path) {
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
@@ -115,6 +117,9 @@ static void create_buffer(VkDevice dev, VkPhysicalDevice phys,
 
 static void create_compute_pipeline(VkDevice dev, VkShaderModule shader,
                                     VkPipelineLayout *layout, VkPipeline *pipeline,
+                                    uint32_t push_size) __attribute__((unused));
+static void create_compute_pipeline(VkDevice dev, VkShaderModule shader,
+                                    VkPipelineLayout *layout, VkPipeline *pipeline,
                                     uint32_t push_size) {
     VkPushConstantRange pcr = {
         .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
@@ -124,7 +129,7 @@ static void create_compute_pipeline(VkDevice dev, VkShaderModule shader,
     VkPipelineLayoutCreateInfo plci = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
         .pushConstantRangeCount = 1,
-        .pPushConstants = &pcr
+        .pPushConstantRanges = &pcr
     };
     vk_check(vkCreatePipelineLayout(dev, &plci, NULL, layout), "layout");
 
@@ -175,6 +180,7 @@ static void clifford_normalize(multivector_t *a) {
 }
 
 void shc_clifford_rotate(silicon_hc_t *shc, multivector_t *mv, float angle, int plane) {
+    (void)shc;
     multivector_t r, r_rev, temp, result;
     float half = angle * 0.5f;
     float c = cosf(half), s = sinf(half);
@@ -247,7 +253,12 @@ void shc_thalamus_gate(silicon_hc_t *shc, float threshold) {
 // ─── LLAMA EMBEDDING ───────────────────────────────────────────
 static void text_to_embedding(silicon_hc_t *shc, const char *text, float *out) {
     llama_token tokens[512];
-    int n_tokens = llama_tokenize(shc->llama_model, text, strlen(text), tokens, 512, true, true);
+    const struct llama_vocab * vocab = llama_model_get_vocab(shc->llama_model);
+    int n_tokens = llama_tokenize(vocab, text, (int32_t)strlen(text), tokens, 512, true, true);
+    if (n_tokens < 0) {
+        memset(out, 0, INPUT_DIM * sizeof(float));
+        return;
+    }
 
     // Get embeddings
     llama_batch batch = llama_batch_init(n_tokens, 0, 1);
@@ -262,7 +273,7 @@ static void text_to_embedding(silicon_hc_t *shc, const char *text, float *out) {
 
     llama_decode(shc->llama_ctx, batch);
     const float *embed = llama_get_embeddings_seq(shc->llama_ctx, 0);
-    int n_embd = llama_n_embd(shc->llama_model);
+    int n_embd = llama_model_n_embd(shc->llama_model);
 
     memset(out, 0, INPUT_DIM * sizeof(float));
     if (embed) {
@@ -471,8 +482,8 @@ void shc_consolidate(silicon_hc_t *shc) {
 
         if (emotional_intensity > 1.5f) {
             // High-emotion memory gets replayed and consolidated
-            shc->memories[i].consolidation_level = 
-                fminf(10, shc->memories[i].consolidation_level + 1);
+            if (shc->memories[i].consolidation_level < 10)
+                shc->memories[i].consolidation_level++;
 
             // In real implementation: update CA3 weights via GPU
             printf("[REM] Consolidating memory %u (level=%u, emotion=%.2f)\n",
@@ -673,7 +684,7 @@ static void init_llama(silicon_hc_t *shc, const char *model_path) {
     struct llama_model_params mparams = llama_model_default_params();
     mparams.n_gpu_layers = 99;
 
-    shc->llama_model = llama_load_model_from_file(model_path, mparams);
+    shc->llama_model = llama_model_load_from_file(model_path, mparams);
     if (!shc->llama_model) {
         fprintf(stderr, "[!] Failed to load model from %s\n", model_path);
         exit(1);
@@ -682,8 +693,9 @@ static void init_llama(silicon_hc_t *shc, const char *model_path) {
     struct llama_context_params cparams = llama_context_default_params();
     cparams.n_ctx = 8192;
     cparams.n_threads = 4;
+    cparams.embeddings = true;
 
-    shc->llama_ctx = llama_new_context_with_model(shc->llama_model, cparams);
+    shc->llama_ctx = llama_init_from_model(shc->llama_model, cparams);
     printf("[+] llama.cpp loaded: %s\n", model_path);
 }
 
@@ -694,7 +706,7 @@ silicon_hc_t* shc_create(const char *model_path, bool use_gpu) {
     pthread_rwlock_init(&shc->lock, NULL);
 
     // Default brain state
-    shc->brain.chemistry.consciousness = 0.8f;
+    shc->brain.reticular.consciousness = 0.8f;
     shc->brain.thalamus.arousal_threshold = 0.3f;
     shc->brain.cerebellum.learning_rate = 0.01f;
     shc->brain.reticular.circadian_phase = 0.0f;
@@ -742,7 +754,7 @@ void shc_destroy(silicon_hc_t *shc) {
 
     // Cleanup llama
     llama_free(shc->llama_ctx);
-    llama_free_model(shc->llama_model);
+    llama_model_free(shc->llama_model);
     llama_backend_free();
 
     pthread_rwlock_destroy(&shc->lock);
@@ -813,6 +825,8 @@ static void *client_thread(void *arg) {
     return NULL;
 }
 
+silicon_hc_t *g_shc = NULL;
+
 static void run_server(silicon_hc_t *shc) {
     g_shc = shc;  // Global for thread access
 
@@ -835,8 +849,6 @@ static void run_server(silicon_hc_t *shc) {
         pthread_detach(tid);
     }
 }
-
-silicon_hc_t *g_shc = NULL;
 
 // ─── MAIN ───────────────────────────────────────────────────────
 int main(int argc, char **argv) {

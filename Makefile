@@ -1,5 +1,6 @@
 CC ?= cc
-CFLAGS ?= -O2 -Wall -Wextra -std=c11
+CFLAGS ?= -O2
+override CFLAGS += -Wall -Wextra -std=c11
 LDLIBS = -lm -lpthread -lvulkan -lllama
 
 all: silicon_hc silicon_hcctl

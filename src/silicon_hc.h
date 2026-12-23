@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <vulkan/vulkan.h>
+#include <pthread.h>
 
 // ─── DIMENSIONS ──────────────────────────────────────────────────
 #define INPUT_DIM       64

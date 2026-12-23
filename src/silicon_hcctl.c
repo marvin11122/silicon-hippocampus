@@ -44,8 +44,8 @@ int main(int argc, char **argv) {
         printf("  %s consolidate           - Trigger REM sleep consolidation\n", argv[0]);
         printf("  %s status                - Show brain state\n", argv[0]);
         printf("\nExamples:\n");
-        printf("  %s burn "Quantum entanglement enables instantaneous correlation"\n", argv[0]);
-        printf("  %s recall "quantum physics phenomenon"\n", argv[0]);
+        printf("  %s burn \"Quantum entanglement enables instantaneous correlation\"\n", argv[0]);
+        printf("  %s recall \"quantum physics phenomenon\"\n", argv[0]);
         printf("  %s emotion 0.8,0.1,0.5,0.0\n", argv[0]);
         printf("  %s arousal 0.9\n", argv[0]);
         return 1;
