@@ -1,72 +1,82 @@
 # Silicon Hippocampus
 
-A C daemon that gives a local LLM an associative memory layer, modelled on
-brain regions: hippocampus, amygdala, thalamus, prefrontal cortex and
-cerebellum, with Clifford-algebra (geometric algebra) rotations applied to
-embeddings and Vulkan compute on the GPU.
+[![C](https://img.shields.io/badge/C-11-blue.svg)](https://en.cppreference.com/)
+[![Vulkan](https://img.shields.io/badge/Vulkan-1.2+-red.svg)](https://www.vulkan.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Built by Marvin (HILBERTSPACESWAG), Mainz. No Python. Plain C, systemd, Unix sockets.
+A C daemon that gives a local LLM an **associative memory layer**, modelled on hippocampal and related brain-region architecture: salience gating (thalamus), emotional tagging (amygdala), goal alignment (prefrontal cortex), and REM-style consolidation (cerebellum/hippocampus loop). Embeddings are projected through 3D Clifford algebra (geometric algebra) rotations whose angle tracks a hippocampal theta rhythm.
+
+Built by Marvin (HILBERTSPACESWAG). Plain C, systemd, Unix sockets. No Python in the runtime path.
 
 ## What it does
 
-- **Burn** text into associative memory (`burn`), gated by a thalamus
-  salience threshold, tagged by amygdala emotion state, aligned to a PFC
-  goal vector.
-- **Recall** by cue: associative lookup over stored embeddings.
-- **Consolidate**: REM-style consolidation pass that replays and strengthens
-  memories; can run on an interval.
-- **State**: brain state (arousal, emotion, goal, chemistry levels) is kept
-  in memory and persisted to a state file; a CLI talks to the daemon over a
-  Unix socket.
+- **Burn** — ingest text into associative memory, gated by a thalamus salience threshold, tagged by amygdala emotion state, aligned to a PFC goal vector.
+- **Recall** — associative lookup over stored embeddings by cue.
+- **Consolidate** — REM-style replay pass that strengthens memories; runnable on an interval.
+- **State** — brain state (arousal, emotion, goal, neurochemistry levels) persisted to disk; a CLI client talks to the daemon over a Unix socket.
 
-Embeddings come from llama.cpp (`llama_get_embeddings_seq`), projected to a
-64-dim input space, expanded to 640 hidden units, with 3D Clifford algebra
-(8-component multivectors) rotations whose angle follows the hippocampal
-theta phase (8 Hz in the default config).
+Embeddings come from llama.cpp (`llama_get_embeddings_seq`), projected to 64-dim input space, expanded to 640 hidden units, with 3D Clifford algebra (8-component multivectors) rotations driven by an 8 Hz theta phase (configurable).
 
-## Layout
+## Repository Layout
 
-- `src/silicon_hc.c` — daemon: brain-region control, Clifford algebra,
-  Vulkan compute setup, llama.cpp embedding, socket server, state save/load.
-- `src/silicon_hc.h` — structures: brain regions, chemistry, multivectors.
-- `src/silicon_hcctl.c` — CLI client.
-- `config/silicon-hc.conf` — model path, region toggles, neurochemical
-  defaults, theta/REM parameters, Vulkan device.
+| Path | Description |
+|------|-------------|
+| `src/silicon_hc.c` | Daemon: brain-region control, Clifford algebra, Vulkan compute, llama.cpp embedding bridge, socket server, state persistence |
+| `src/silicon_hc.h` | Structures: brain regions, chemistry model, multivectors |
+| `src/silicon_hcctl.c` | CLI client |
+| `config/silicon-hc.conf` | Model path, region toggles, neurochemical defaults, theta/REM parameters, Vulkan device |
+| `Makefile` | Build with Vulkan + llama.cpp linkage |
 
 ## CLI
 
 ```text
-silicon_hcctl burn <text>        Burn memory into silicon
-silicon_hcctl recall <cue>       Recall from associative memory
-silicon_hcctl emotion <j,f,s,d>  Set amygdala state (joy,fear,surprise,disgust)
-silicon_hcctl arousal <level>    Set reticular arousal (0.0-1.0)
+silicon_hcctl burn <text>        Burn text into memory
+silicon_hcctl recall <cue>       Associative recall by cue
+silicon_hcctl emotion <j,f,s,d>  Set amygdala state (joy/fear/surprise/disgust)
+silicon_hcctl arousal <0.0-1.0>  Set reticular arousal level
 silicon_hcctl goal <text>        Set PFC goal vector
-silicon_hcctl consolidate        Trigger REM sleep consolidation
-silicon_hcctl status             Show brain state
+silicon_hcctl consolidate        Trigger REM consolidation pass
+silicon_hcctl status             Show current brain state
 ```
 
 ## Build
 
-Requirements: a C compiler, Vulkan headers/loader, llama.cpp headers and
-library, pthreads, libm. A GGUF model file is required at runtime (path in
-`config/silicon-hc.conf`); no model is included in this repo.
+Requirements: C11 compiler, Vulkan 1.2+ headers and loader, llama.cpp headers and library, pthreads, libm. A GGUF model file is required at runtime (path set in `config/silicon-hc.conf`); no model is bundled.
 
 ```sh
 make
 ```
 
+## Architecture
+
+```
+┌─────────────┐     ┌──────────────┐     ┌─────────────────┐
+│ llama.cpp   │────▶│ 64-dim proj  │────▶│ Clifford rotor  │
+│ embeddings  │     │ (input)      │     │ (8-comp, θ-ph)  │
+└─────────────┘     └──────────────┘     └────────┬────────┘
+                                                  │
+                    ┌─────────────────────────────┼──────────────┐
+                    ▼                             ▼              ▼
+             ┌────────────┐             ┌────────────┐  ┌────────────┐
+             │ Thalamus   │             │ Amygdala   │  │ PFC goal   │
+             │ salience   │             │ emotion    │  │ alignment  │
+             │ gate       │             │ tag        │  │ vector     │
+             └─────┬──────┘             └─────┬──────┘  └─────┬──────┘
+                   └───────────┬──────────────┴───────────────┘
+                               ▼
+                    ┌──────────────────┐      ┌──────────────────┐
+                    │ Associative      │─────▶│ REM consolidate  │
+                    │ store (640 hid)  │      │ (replay+streng.) │
+                    └──────────────────┘      └──────────────────┘
+```
+
 ## Honest status
 
-- This is a working personal system, published as-is for review. It runs as
-  a systemd service on the author's machine (Debian, GTX 1070).
-- Recall quality, consolidation benefit and GPU speed have **not** been
-  benchmarked against baselines yet. No accuracy or latency claims are made.
-- Brain-region and neurochemistry names are an engineering model, not a
-  claim of biological fidelity or consciousness.
-- Known next steps: reproducible burn/recall test with held-out cues,
-  measured latency, removing hard-coded paths into config, unit tests for
-  the Clifford product/rotor code.
+- Working personal system, published as-is. Runs as a systemd service on the author's machine (Debian, GTX 1070).
+- Recall quality, consolidation benefit, and GPU speed are **not yet benchmarked** against baselines. No accuracy or latency claims are made.
+- Brain-region and neurochemistry names are an engineering model — not a claim of biological fidelity or consciousness.
+- Known next steps: reproducible burn/recall test with held-out cues, measured latency, config-driven paths (no hard-coded values), unit tests for the Clifford product and rotor code.
 
 ## License
 
-MIT.
+MIT — see `LICENSE`.
